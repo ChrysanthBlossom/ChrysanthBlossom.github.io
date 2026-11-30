@@ -2178,6 +2178,156 @@ signed main(){
 }
 ```
 
+### LCT
+
+不同题可能要考虑对 0 节点的特殊处理。
+
+```cpp
+#include<bits/stdc++.h>
+#define ll long long
+#define mkp make_pair
+#define mkt make_tuple
+using namespace std;
+const int maxn=5e5+7;
+const int mod=1e9+7;
+const ll inf=1e18;
+int n,m;
+namespace LCT{
+    struct node{
+        int xorsum;
+        int val;
+        int f;
+        int ch[2];
+        int lazy;
+        int siz;
+    }tree[maxn];
+    #define ls(o) (tree[o].ch[0])
+    #define rs(o) (tree[o].ch[1])
+    void push_up(int o){
+        tree[o].xorsum=tree[ls(o)].xorsum^tree[rs(o)].xorsum^tree[o].val;
+        tree[o].siz=tree[ls(o)].siz+tree[rs(o)].siz+1;
+    }
+    void add_tag(int o,int k){
+        tree[o].lazy^=k;
+        if(k)swap(ls(o),rs(o));
+    }
+    void push_down(int o){
+        if(tree[o].lazy){
+            add_tag(ls(o),tree[o].lazy);
+            add_tag(rs(o),tree[o].lazy);
+            tree[o].lazy=0;
+        }
+    }
+    bool is_son(int o){
+        return tree[tree[o].f].ch[0]==o||tree[tree[o].f].ch[1]==o;
+    }
+    bool get_side(int o){
+        return tree[tree[o].f].ch[1]==o;
+    }
+    void rotate(int o){
+        int fa=tree[o].f;
+        int gfa=tree[fa].f;
+        bool is_gfa_son=is_son(fa);
+        bool fa_side=get_side(fa),o_side=get_side(o);
+        tree[o].f=gfa;
+        tree[fa].f=o;
+        tree[tree[o].ch[o_side^1]].f=fa;
+        tree[fa].ch[o_side]=tree[o].ch[o_side^1];
+        tree[o].ch[o_side^1]=fa;
+        if(is_gfa_son)tree[gfa].ch[fa_side]=o;
+        push_up(fa);push_up(o);
+    }
+    void push_all(int o){
+        if(is_son(o))push_all(tree[o].f);
+        push_down(o);
+    }
+    void splay(int o){
+        push_all(o);
+        while(is_son(o)){
+            int fa=tree[o].f;
+            if(is_son(fa)&&get_side(fa)==get_side(o))rotate(fa);
+            rotate(o);
+        }
+    }
+    void access(int o){
+        for(int son=0;o;son=o,o=tree[o].f){
+            splay(o);
+            rs(o)=son;
+            push_up(o);
+        }
+    }
+    void make_root(int o){
+        access(o);
+        splay(o);
+        add_tag(o,1);
+    }
+    int get_root(int o){
+        access(o);splay(o);
+        while(ls(o)){
+            push_down(o);
+            o=ls(o);
+        }
+        splay(o);
+        return o;
+    }
+    bool link(int a,int b){
+        if(get_root(a)==get_root(b))return 0;
+        make_root(b);
+        tree[b].f=a;
+        return 1;
+    }
+    bool cut(int a,int b){
+        make_root(a);
+        if(get_root(b)!=a||tree[b].f!=a||ls(b))return 0;
+        tree[b].f=0;rs(a)=0;
+        push_up(a);
+        return 1;
+    }
+    void update_val(int p,int x){
+        splay(p);
+        tree[p].val=x;
+        push_up(p);
+    }
+    int query_chain(int a,int b){
+        make_root(a);
+        access(b);splay(b);
+        return tree[b].xorsum;
+    }
+    void init_node(int o,int val){
+        tree[o].xorsum=val;
+        ls(o)=rs(o)=0;
+        tree[o].f=0;
+        tree[o].lazy=0;
+        tree[o].val=val;
+        tree[o].siz=1;
+    }
+}
+signed main(){
+    ios::sync_with_stdio(0);
+    cin>>n>>m;
+    for(int i=1;i<=n;i++){
+        int x;cin>>x;
+        LCT::init_node(i,x);
+    }
+    for(int i=1;i<=m;i++){
+        int op,x,y;cin>>op>>x>>y;
+        if(op==0){
+            cout<<LCT::query_chain(x,y)<<endl;
+        }
+        else if(op==1){
+            LCT::link(x,y);
+        }
+        else if(op==2){
+            LCT::cut(x,y);
+        }
+        else{
+            LCT::update_val(x,y);
+        }
+    }
+    return 0;
+}
+```
+
 ## 四、字符串
 
 ### KMP
@@ -2497,6 +2647,95 @@ signed main(){
 	}
 	for(int i=1;i<=n;i++)cout<<s[s1+i-1];cout<<endl;
 	return 0;
+}
+```
+
+### SAM
+
+不可撤销！不可撤销！不可撤销！
+
+```cpp
+#include<bits/stdc++.h>
+#define ll long long
+#define mkp make_pair
+#define mkt make_tuple
+using namespace std;
+const int maxn=2e6+7;
+const int mod=1e9+7;
+namespace SAM{
+    struct node{
+        int ch[26];
+        int len;
+        int fail;
+        int siz;
+    }graph[maxn];
+    int tot=1,root=1;
+    int last=1;
+    void init(){
+        for(int i=1;i<=tot;i++){
+            for(int ch=0;ch<26;ch++)graph[i].ch[ch]=0;
+            graph[i].fail=graph[i].len=graph[i].siz=0;
+        }
+        tot=1;root=1;last=1;
+    }
+    void add(char c){
+        int new_end=++tot;
+        graph[new_end].len=graph[last].len+1;
+        graph[last].ch[c-'a']=new_end;
+        int pre=graph[last].fail;
+        while(pre&&!graph[pre].ch[c-'a']){
+            graph[pre].ch[c-'a']=new_end;
+            pre=graph[pre].fail;
+        }
+        if(!pre){
+            graph[new_end].fail=root;
+        }
+        else{
+            int pre_c=graph[pre].ch[c-'a'];
+            if(graph[pre_c].len>graph[pre].len+1){
+                int split_node=++tot;
+                graph[split_node].len=graph[pre].len+1;
+                graph[split_node].fail=graph[pre_c].fail;
+                graph[pre_c].fail=split_node;
+                graph[new_end].fail=split_node;
+                for(int i=0;i<26;i++)graph[split_node].ch[i]=graph[pre_c].ch[i];
+                for(;pre&&graph[pre].ch[c-'a']==pre_c;pre=graph[pre].fail)graph[pre].ch[c-'a']=split_node;
+            }
+            else{
+                graph[new_end].fail=pre_c;
+            }
+        }
+        graph[new_end].siz++;
+        last=new_end;
+    }
+    int deg[maxn];
+    ll get_ans(){
+        for(int i=1;i<=tot;i++)deg[i]=0;
+        for(int i=1;i<=tot;i++){
+            deg[graph[i].fail]++;
+            // cout<<i<<' '<<graph[i].fail<<endl;
+        }
+        queue<int>q;
+        for(int i=1;i<=tot;i++)if(!deg[i])q.push(i);
+        while(!q.empty()){
+            int u=q.front();q.pop();
+            deg[graph[u].fail]--;
+            graph[graph[u].fail].siz+=graph[u].siz;
+            if(!deg[graph[u].fail])q.push(graph[u].fail);
+        }
+        ll ans=0;
+        for(int i=1;i<=tot;i++)if(graph[i].siz!=1)ans=max(ans,1ll*graph[i].len*graph[i].siz);
+        return ans;
+    }
+}
+signed main(){
+    ios::sync_with_stdio(0);
+    string s;cin>>s;
+    SAM::init();
+    for(int i=0;i<s.size();i++)SAM::add(s[i]);
+    SAM::graph[1].fail=1;
+    cout<<SAM::get_ans();
+    return 0;
 }
 ```
 

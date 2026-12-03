@@ -2315,6 +2315,10 @@ signed main(){
 
 不同题可能要考虑对 0 节点的特殊处理。
 
+`access` 会切断 `o` 下面的点。
+
+`get_root` 会把根提到 `splay` 的根上。
+
 ```cpp
 #include<bits/stdc++.h>
 #define ll long long

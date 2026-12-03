@@ -743,6 +743,140 @@ namespace CostFlow{
 }
 ```
 
+上下界最小费用最大流
+
+负圈费用流集大成了。
+
+判断是否有解：跑最大流时流量是否等于强制要求下限的总和。
+
+改最小流：残量网络反向流。
+
+跑负圈费用流：正边正常连，负边正向顶满反向连。
+
+```cpp
+namespace CostFlow{
+	const int maxn=5e3+7,maxm=1e5+7;
+	const int inf=2e9;
+	int cnt,head[maxn],to[maxm],nxt[maxm],rll[maxm],fyy[maxm];
+	int n,st,ed;
+	void init(int nn,int sst,int eed){
+		n=nn;st=sst;ed=eed;
+		for(ri i=1;i<=n;i++)head[i]=0;
+		cnt=1;
+	}
+	void add(int u,int v,int rl,int fy){
+		++cnt;
+		to[cnt]=v;nxt[cnt]=head[u];head[u]=cnt;
+		rll[cnt]=rl;fyy[cnt]=fy;
+	}
+	int add_edge(int u,int v,int rl,int fy){
+		int id=cnt+1;
+		add(u,v,rl,fy);
+		add(v,u,0,-fy);
+		return id;
+	}
+	bool is_full(int id){
+		return rll[id]==0;
+	}
+	int get_flow(int id){
+		return rll[id^1];
+	}
+	int dis[maxn];
+	bool inq[maxn];
+	bool spfa(){
+		for(ri i=1;i<=n;i++)dis[i]=inf,inq[i]=0;
+		queue<int>q;q.push(st);inq[st]=1;dis[st]=0;
+		while(!q.empty()){
+			int u=q.front();q.pop();inq[u]=0;
+			for(ri e=head[u];e;e=nxt[e]){
+				int v=to[e],rl=rll[e],fy=fyy[e];
+				if(rl&&dis[v]>dis[u]+fy){
+					dis[v]=dis[u]+fy;
+					if(!inq[v]){
+						inq[v]=1;
+						q.push(v);
+					}
+				}
+			}
+		}
+		return dis[ed]!=inf;
+	}
+	int now[maxn];
+	bool vis[maxn];
+	int total_fy;
+	int dfs(int u,int s){
+		if(u==ed||s==0){
+			total_fy+=dis[u]*s;
+			return s;
+		}
+		vis[u]=1;
+		int res=0;
+		for(ri e=now[u];e;e=nxt[e]){
+			int v=to[e],rl=rll[e],fy=fyy[e];
+			if(rl&&!vis[v]&&dis[v]==dis[u]+fy){
+				int k=dfs(v,min(rl,s));
+				res+=k;s-=k;
+				rll[e]-=k;rll[e^1]+=k;
+			}
+		}
+		if(!res)dis[u]=inf;
+		vis[u]=0;
+		return res;
+	}
+	pair<int,int>cost_flow(){
+		total_fy=0;
+		int flw=0;
+		while(spfa()){
+			for(ri i=1;i<=n;i++)now[i]=head[i];
+			flw+=dfs(st,inf);
+		}
+		return mkp(flw,total_fy);
+	}
+}
+namespace LRCostFlow{
+	struct Edge{
+		int u,v,l,r,cst;
+	};
+	vector<Edge>edge;
+	int n,st,ed;
+	const int inf=1e9;
+	void init(int nn,int sst,int eed){
+		n=nn;st=sst;ed=eed;
+		edge.clear();
+	}
+	void add_edge(int u,int v,int l,int r,int cst){
+		edge.emplace_back((Edge){u,v,l,r,cst});
+	}
+	pair<int,int> lrable_cost_flow(){
+		int sst=++n,eed=++n;
+		CostFlow::init(n,sst,eed);
+		vector<int>need_lm;
+		vector<int>usdedge;
+		for(auto e:edge){
+			need_lm.emplace_back(CostFlow::add_edge(sst,e.v,e.l,e.cst));
+			need_lm.emplace_back(CostFlow::add_edge(e.u,eed,e.l,0));
+			usdedge.emplace_back(CostFlow::add_edge(e.u,e.v,e.r-e.l,e.cst));
+		}
+		int id=CostFlow::add_edge(ed,st,inf,0);
+		pair<int,int>ans=CostFlow::cost_flow();
+		ans.first=CostFlow::get_flow(id);
+		vector<Edge>new_edge;
+		for(ri i=0;i<edge.size();i++){
+			int fl=CostFlow::get_flow(usdedge[i]);
+			new_edge.emplace_back((Edge){edge[i].u,edge[i].v,0,edge[i].r-edge[i].l-fl,edge[i].cst});
+			new_edge.emplace_back((Edge){edge[i].v,edge[i].u,0,fl,-edge[i].cst});
+		}
+		n-=2;
+		CostFlow::init(n,st,ed);
+		for(auto e:new_edge){
+			CostFlow::add_edge(e.u,e.v,e.r,e.cst);
+		}
+		pair<int,int>ans2=CostFlow::cost_flow();
+		return mkp(ans.first+ans2.first,ans.second+ans2.second);
+	}
+}
+```
+
 ### 欧拉回路
 
 有向图欧拉路径（字典序最小）

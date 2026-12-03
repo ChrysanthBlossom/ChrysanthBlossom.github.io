@@ -245,19 +245,6 @@ struct Circle{
 		return d<r||equal(d,r);
 	}
 };
-struct Line{
-	Point p;
-	Vector direction;
-	friend bool on_line_left(Line ln,Point p){
-		return cmpdb(ln.direction^(p-ln.p),0)>=0;
-	}
-	friend bool operator < (Line a,Line b){
-		Vector d1=a.direction.rotate_rt(),d2=b.direction.rotate_rt();
-		ld ar1=atan2(d1.y,d1.x),ar2=atan2(d2.y,d2.x);
-		if(equal(ar1,ar2))return on_line_left(b,a.p);
-		return ar1<ar2;
-	}
-};
 Point get_cross(Line a,Line b){
 	ld t=((b.p-a.p)^b.direction)/(a.direction^b.direction);
 	return a.p+(a.direction*t);
@@ -401,37 +388,49 @@ vector<Point>Minkowski(vector<Point>a,vector<Point>b){
 	vector<Point>newnew=get_convex(new_convex);
 	return newnew;
 }
+struct Line{
+    Vector d;
+    Point p;
+    friend Point operator ^ (Line a,Line b){
+        ld t=((b.p-a.p)^b.d)/(a.d^b.d);
+        return a.p+a.d*t;
+    }
+    bool on_line_left(Point x){
+        return cmp(d^(x-p),0)>=0;
+    }
+    bool on_line_lft(Point x){
+        return cmp(d^(x-p),0)>0;
+    }
+    friend bool operator < (Line a,Line b){
+        Vector base=(Vector){1,0};
+        if(cmp(base^a.d,0)==0&&cmp(base^b.d,0)==0){
+            if(cmp(base*a.d,0)!=cmp(base*b.d,0))return cmp(base*a.d,0)>cmp(base*b.d,0);
+            return b.on_line_lft(a.p);
+        }
+        if(cmp(base^a.d,0)>=0&&cmp(base^b.d,0)<0)return 1;
+        if(cmp(base^a.d,0)<0&&cmp(base^b.d,0)>=0)return 0;
+        if(cmp(a.d^b.d,0)>0)return 1;
+        if(cmp(a.d^b.d,0)<0)return 0;
+        return b.on_line_lft(a.p);
+    }
+};
 vector<Point>half_cross(vector<Line>ln){
-	sort(ln.begin(),ln.end());
-	deque<Line>ans;
-	auto update=[&](Line l){
-		if(ans.size()&&equal(ans.back().direction^l.direction,0))return;
-		while(ans.size()>=2){
-			Line x=ans.back();ans.pop_back();
-			Line y=ans.back();
-			if(on_line_left(l,get_cross(x,y))){
-				ans.push_back(x);
-				break;
-			}
-		}
-		while(ans.size()>=2){
-			Line x=ans.front();ans.pop_front();
-			Line y=ans.front();
-			if(on_line_left(l,get_cross(x,y))){
-				ans.push_front(x);
-				break;
-			}
-		}
-		ans.emplace_back(l);
-	};
-	for(auto l:ln)update(l);
-	update(ans[0]);
-	// cout<<ans.size()<<endl;
-	vector<Point>pnt;
-	for(int i=0;i<ans.size()-1;i++){
-		pnt.emplace_back(get_cross(ans[i],ans[i+1]));
-	}
-	return pnt;
+    // if(ln.size()>1e4)exit(0);
+    sort(ln.begin(),ln.end());
+    deque<Line>ans;
+    auto update=[&](Line l){
+        if(ans.size()&&equal(l.d^ans.back().d,0))return 1;
+        while(ans.size()>=2&&!l.on_line_left(ans[ans.size()-2]^ans[ans.size()-1]))ans.pop_back();
+        while(ans.size()>=2&&!l.on_line_left(ans[0]^ans[1]))ans.pop_front();
+        if(ans.size()==1&&cmp(ans[0].d^l.d,0)<0)return 0;
+        ans.push_back(l);
+        return 1;
+    };
+    for(auto l:ln)if(!update(l))return vector<Point>(0);
+    if(!update(ans[0]))return vector<Point>(0);
+    vector<Point>pnt;
+    for(int i=0;i<ans.size()-1;i++)pnt.emplace_back(ans[i]^ans[i+1]);
+    return pnt;
 }
 ld get_size(vector<Point>polygon){
 	ld ans=0;

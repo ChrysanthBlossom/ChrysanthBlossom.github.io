@@ -2319,6 +2319,8 @@ signed main(){
 
 `get_root` 会把根提到 `splay` 的根上。
 
+以及各个函数严格照抄就好，别自己瞎写（
+
 ```cpp
 #include<bits/stdc++.h>
 #define ll long long
